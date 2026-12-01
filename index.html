@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Touch Typing Trainer</title>
+<style>
+:root{
+  --bg:#fafaf9; --fg:#1c1917; --dim:#b5b0aa; --mute:#78716c; --line:#e7e5e4; --card:#ffffff;
+  --acc:37 99 235; --bad:#dc2626; --good:#16a34a;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#141413; --fg:#e7e5e4; --dim:#57534e; --mute:#a8a29e; --line:#2b2927; --card:#1c1b1a;
+         --acc:96 165 250; --bad:#f87171; --good:#4ade80; }
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:860px;margin:0 auto;padding:28px 20px 60px}
+header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:18px}
+h1{font-size:15px;font-weight:600;letter-spacing:.04em;margin:0;text-transform:uppercase;color:var(--mute)}
+#stats{color:var(--mute);font-variant-numeric:tabular-nums}
+#stats b{color:var(--fg);font-weight:600}
+
+.stage{position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 30px;min-height:160px;cursor:text;user-select:none}
+#text{font:500 28px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.02em;transition:opacity .15s}
+.w{display:inline-block;white-space:nowrap}
+.c{color:var(--fg);border-radius:3px}
+.c.ok{color:var(--dim)}
+.c.err{color:var(--bad)}
+.c.cur{background:rgb(var(--acc) / .16);box-shadow:inset 0 -2px 0 rgb(var(--acc))}
+.c.bad{background:rgb(220 38 38 / .3)}
+.hint{position:absolute;inset:0;display:none;align-items:center;justify-content:center;color:var(--mute);pointer-events:none}
+.stage.idle #text{opacity:.18}
+.stage.idle .hint{display:flex}
+#inp{position:absolute;opacity:0;width:1px;height:1px;left:0;top:0;border:0;padding:0}
+
+#info{display:flex;justify-content:space-between;gap:12px;margin:10px 4px 0;color:var(--mute);font-size:13px;min-height:20px}
+#info b{color:var(--fg)}
+#toast{color:rgb(var(--acc));font-weight:600}
+
+#kb{margin:26px auto 6px;display:flex;flex-direction:column;align-items:center;gap:6px}
+#kb.off{display:none}
+.row{display:flex;gap:6px}
+.row:nth-child(2){margin-left:26px}
+.row:nth-child(3){margin-left:62px}
+.k{width:46px;height:46px;border-radius:9px;border:1px solid var(--line);background:rgb(var(--acc) / var(--a,.05));
+   display:flex;align-items:center;justify-content:center;font:500 16px ui-monospace,Menlo,Consolas,monospace;position:relative;transition:background .3s}
+.k.lock{opacity:.35;background:transparent;border-style:dashed}
+.k.next{outline:2px solid rgb(var(--acc));outline-offset:1px;transform:translateY(-1px)}
+.k.home::after{content:"";position:absolute;bottom:6px;width:12px;height:2px;border-radius:1px;background:var(--mute);opacity:.6}
+.k.space{width:300px;background:transparent}
+.k.space.next{background:rgb(var(--acc) / .2)}
+
+section{margin-top:34px}
+h2{font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--mute);margin:0 0 4px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 12px}
+form{display:flex;gap:8px}
+input[type=text],input[type=number]{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:9px 12px;min-width:0}
+input[type=text]{flex:1}
+input:focus{outline:2px solid rgb(var(--acc) / .5);outline-offset:0}
+button{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button.pri{background:rgb(var(--acc));border-color:rgb(var(--acc));color:#fff;font-weight:600}
+#wl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 6px 3px 12px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:14px}
+.chip small{color:var(--bad);font-family:system-ui,sans-serif}
+.chip.done{color:var(--mute)}
+.chip.done::before{content:"✓";color:var(--good);margin-right:-2px}
+.chip button{border:0;background:transparent;padding:0 6px;color:var(--mute);font-size:16px;line-height:1}
+.chip button:hover{color:var(--bad)}
+.links{display:flex;gap:8px;flex-wrap:wrap}
+.links button{font-size:13px;padding:5px 11px;color:var(--mute)}
+#empty{color:var(--mute);font-size:13px;margin:14px 0}
+
+details{margin-top:34px;color:var(--mute)}
+summary{cursor:pointer;font-size:13px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.set{display:grid;grid-template-columns:auto 1fr;gap:12px 18px;align-items:center;margin-top:14px;color:var(--fg)}
+.set input[type=number]{width:80px}
+.set .val{color:var(--mute);margin-left:8px;font-variant-numeric:tabular-nums}
+.btns{display:flex;gap:8px;margin-top:16px}
+footer{margin-top:40px;color:var(--mute);font-size:12px}
+kbd{font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 5px}
+@media (max-width:640px){
+  #text{font-size:20px}.stage{padding:18px}
+  .k{width:30px;height:34px;font-size:13px}.row:nth-child(2){margin-left:16px}.row:nth-child(3){margin-left:40px}.k.space{width:190px}
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Touch Typing</h1>
+    <div id="stats"></div>
+  </header>
+
+  <div class="stage idle" id="stage">
+    <div id="text"></div>
+    <div class="hint">Click here or press any key to start</div>
+    <input id="inp" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Typing input">
+  </div>
+  <div id="info"><span id="focus"></span><span id="toast"></span></div>
+
+  <div id="kb"></div>
+
+  <section>
+    <h2>My words</h2>
+    <p class="sub">The ones you keep having to check. They get mixed into every lesson, and the ones you keep fumbling turn up more often.</p>
+    <form id="addForm">
+      <input type="text" id="newWord" placeholder="e.g. necessary, definitely, rhythm" autocomplete="off" spellcheck="false">
+      <button class="pri" type="submit">Add</button>
+    </form>
+    <div id="wl"></div>
+    <div id="empty">No words yet. Paste a whole list if you like — spaces, commas or new lines all work.</div>
+    <div class="links">
+      <button id="copyBtn" type="button">Copy list</button>
+      <button id="commonBtn" type="button">+ Common misspellings</button>
+    </div>
+  </section>
+
+  <details>
+    <summary>Settings</summary>
+    <div class="set">
+      <label for="wpm">Target speed (wpm)</label>
+      <span><input type="number" id="wpm" min="10" max="120" step="5"></span>
+      <label for="share">My words in lessons</label>
+      <span><input type="range" id="share" min="0" max="100" step="10"><span class="val" id="shareVal"></span></span>
+      <label for="blind">Test me</label>
+      <span><input type="checkbox" id="blind"> <span class="val">hide my words — type from memory</span></span>
+      <label for="kbToggle">Keyboard</label>
+      <span><input type="checkbox" id="kbToggle"> <span class="val">show on-screen keys</span></span>
+    </div>
+    <div class="btns">
+      <button id="unlockAll" type="button">Unlock all letters</button>
+      <button id="reset" type="button">Reset progress</button>
+    </div>
+  </details>
+
+  <footer>
+    <kbd>Esc</kbd> new lesson &nbsp;·&nbsp; <kbd>Tab</kbd> peek at a hidden word (counts as a miss) &nbsp;·&nbsp; Progress is saved in this browser.
+  </footer>
+</main>
+
+<script>
+"use strict";
+/* ---------- data ---------- */
+const ORDER = "enitrlsauodychgmpbkvwfzxqj";   // unlock order, roughly Keybr's
+const VOWELS = new Set("aeiouy");
+const LESSON_WORDS = 12;
+const WORDS = [...new Set(`
+the have for not with you this but his from they say her she will one all would there their what out about who get
+which when make can like time just him know take people into year your good some could them see other than then now
+look only come over think also back after use two how our work first well way even new want because any these give
+day most tell does set three air put end why ask men went read need land different home move try kind hand picture
+again change play spell away animal house point page letter mother answer found study still learn should world high
+every near add food between own below country plant last school father keep tree never start city earth light
+thought head under story left few while along might close something seem next hard open example begin life always
+those both paper together group often run important until children side feet mile night walk white began grow took
+river four carry state once book hear stop without second later miss idea enough face watch far real almost let above
+girl sometimes mountain young talk soon list song being leave family body music colour stand sun fish area mark dog
+horse birds problem complete room knew since ever piece told usually friends easy heard order red door sure become top
+ship across today during short better best however low hours black happened whole measure early waves reached listen
+wind rock space covered fast several hold himself toward five step morning passed true hundred against pattern table
+north slowly money farm pulled draw voice seen cold cried plan notice south sing war ground fall king town unit figure
+certain field travel wood fire upon done road half ten fly gave box finally wait correct quickly person became shown
+minutes strong stars front feel fact street decided contain course surface produce building ocean class nothing rest
+carefully inside wheels stay green known island week less machine base ago stood plane system behind ran round boat
+game force brought understand warm common bring explain dry though language shape deep thousands yes clear yet
+government filled heat full hot check object rule among power cannot able size dark ball material special heavy fine
+pair circle include built another through because without nothing important different children remember business
+question general experience development strength tomorrow chocolate beautiful dangerous direction education following
+hospital knowledge material neighbour opposite probably quarter sentence tonight whether yesterday library
+garden kitchen weather evening holiday trouble service quality balance station tractor engine paddock bushland
+`.split(/\s+/).filter(w=>/^[a-z]{3,}$/.test(w)))];
+const MISSPELLED = ("definitely separate necessary receive occurred embarrass accommodate argument beginning believe calendar " +
+  "conscience desperate environment experience government independent knowledge licence maintenance neighbour occasion " +
+  "privilege recommend restaurant rhythm schedule successful tomorrow weird withhold colleague acquire existence foreign " +
+  "height interrupt").split(" ");
+
+/* ---------- state ---------- */
+const KEY = "touch-trainer-v1";
+const defaults = () => ({ stats:{}, unlocked:6, words:[], history:[], set:{ wpm:35, share:30, blind:false, kb:true } });
+let S = defaults();
+try {
+  const raw = JSON.parse(localStorage.getItem(KEY) || "null");
+  if (raw) { S = Object.assign(defaults(), raw); S.set = Object.assign(defaults().set, raw.set || {}); }
+} catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
+
+const $ = id => document.getElementById(id);
+const el = (tag, cls) => { const e = document.createElement(tag); if (cls) e.className = cls; return e; };
+const rnd = n => Math.floor(Math.random() * n);
+const pick = a => a[rnd(a.length)];
+const targetMs = () => 60000 / (S.set.wpm * 5);
+
+/* ---------- letter progress ---------- */
+const unlockedLetters = () => ORDER.slice(0, S.unlocked);
+function conf(ch){ const s = S.stats[ch]; return (!s || s.n < 1) ? 0 : Math.min(1, targetMs() / s.ema); }
+function mastered(ch){ const s = S.stats[ch]; return !!s && s.n >= 6 && s.ema <= targetMs(); }
+function focusLetter(){
+  let best = null, bc = 2;
+  for (const ch of unlockedLetters()) { const c = conf(ch); if (c <= bc) { bc = c; best = ch; } }
+  return best;
+}
+function record(ch, ms, miss){
+  const s = S.stats[ch] || (S.stats[ch] = { ema: ms, n: 0, miss: 0 });
+  s.ema = s.n ? s.ema * .75 + ms * .25 : ms;
+  s.n++; if (miss) s.miss++;
+}
+
+/* ---------- lesson generation ---------- */
+function pseudo(letters, focus){
+  const v = letters.filter(c => VOWELS.has(c)), k = letters.filter(c => !VOWELS.has(c));
+  const len = 3 + rnd(4);
+  let out = "";
+  if (!v.length || !k.length) { for (let i = 0; i < len; i++) out += pick(letters); }
+  else {
+    let useV = Math.random() < .4;
+    for (let i = 0; i < len; i++) {
+      let c, t = 0;
+      do { c = pick(useV ? v : k); } while (c === out[out.length-1] && t++ < 5);
+      out += c; useV = !useV; if (Math.random() < .15) useV = !useV;
+    }
+  }
+  if (focus && !out.includes(focus)) { const p = rnd(out.length); out = out.slice(0,p) + focus + out.slice(p+1); }
+  return out;
+}
+function pickWeighted(items, wf){
+  const ws = items.map(wf), tot = ws.reduce((a,b) => a+b, 0);
+  let r = Math.random() * tot;
+  for (let i = 0; i < items.length; i++) { r -= ws[i]; if (r <= 0) return items[i]; }
+  return items[items.length-1];
+}
+const learned = o => (o.recent || []).length >= 5 && o.recent.every(Boolean);
+const customWeight = o => !o.attempts ? 3 : learned(o) ? .4 : 1 + 4 * (o.errs || 0) / o.attempts;
+
+function makeLesson(){
+  const letters = [...unlockedLetters()], focus = focusLetter(), set = new Set(letters);
+  const pool = WORDS.filter(w => [...w].every(c => set.has(c)));
+  const lesson = [];
+  for (let i = 0; i < LESSON_WORDS; i++) {
+    let w, tries = 0;
+    do {
+      if (S.words.length && Math.random() < S.set.share / 100) {
+        const o = pickWeighted(S.words, customWeight);
+        w = { t:o.w, custom:o, blind:S.set.blind };
+      } else {
+        const usePseudo = !pool.length || Math.random() < (pool.length < 30 ? .6 : .1);
+        w = { t: usePseudo ? pseudo(letters, focus) : pickWeighted(pool, x => x.includes(focus) ? 6 : 1) };
+      }
+    } while (tries++ < 6 && lesson.some(l => l.t === w.t));
+    lesson.push(w);
+  }
+  return lesson;
+}
+
+/* ---------- typing engine ---------- */
+let lesson, chars, idx, lessonStart, lastT, wrong, wordErr, toastTimer;
+const stage = $("stage"), inp = $("inp"), textEl = $("text");
+
+function start(){
+  lesson = makeLesson();
+  chars = []; idx = 0; lessonStart = null; lastT = null; wrong = 0; wordErr = {};
+  textEl.innerHTML = "";
+  lesson.forEach((w, wi) => {
+    const ws = el("span", "w");
+    const txt = w.t + (wi < lesson.length - 1 ? " " : "");
+    [...txt].forEach(ch => {
+      const s = el("span", "c"), sp = ch === " ";
+      s.textContent = sp ? " " : (w.blind ? "•" : ch);
+      ws.append(s);
+      chars.push({ ch, wi, el:s, st:0, err:false, space:sp, blind:!!w.blind });
+    });
+    textEl.append(ws);
+  });
+  chars[0].el.classList.add("cur");
+  markNext();
+  $("focus").innerHTML = `Focus <b>${focusLetter()}</b> · target <b>${S.set.wpm}</b> wpm · letters <b>${S.unlocked}</b>/26`;
+}
+
+function markNext(){
+  document.querySelectorAll(".k.next").forEach(k => k.classList.remove("next"));
+  const c = chars[idx]; if (!c) return;
+  const k = c.space ? keyEls[" "] : keyEls[c.ch];
+  if (k) k.classList.add("next");
+}
+
+function peek(){
+  const c = chars[idx]; if (!c) return;
+  const w = lesson[c.wi];
+  if (!w.custom || !w.blind || w.peek) return;
+  w.peek = true;
+  chars.forEach(x => { if (x.wi === c.wi && !x.space) x.el.textContent = x.ch; });
+}
+
+function onKey(e){
+  if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+  const k = e.key;
+  if (k === "Escape") { e.preventDefault(); start(); return; }
+  if (k === "Tab")    { e.preventDefault(); peek(); return; }
+  if (k.length !== 1) return;
+  e.preventDefault();
+  const now = performance.now();
+  const c = chars[idx];
+  if (lessonStart === null) lessonStart = now;
+
+  if (k === c.ch) {
+    const dt = lastT === null ? null : now - lastT;
+    lastT = now;
+    if (!c.err && dt !== null && dt < 4000 && !c.space && !c.blind) record(c.ch, Math.min(dt, 1500), false);
+    c.st = c.err ? 2 : 1;
+    c.el.className = "c " + (c.err ? "err" : "ok");
+    if (c.blind) c.el.textContent = c.space ? " " : c.ch;
+    const next = chars[idx + 1];
+    if (!c.space && (!next || next.space)) finishWord(c.wi);
+    idx++;
+    if (idx >= chars.length) { finishLesson(now); return; }
+    chars[idx].el.classList.add("cur");
+    markNext();
+  } else {
+    wrong++;
+    lastT = now;
+    if (!c.err) {
+      c.err = true; wordErr[c.wi] = true;
+      if (!c.space && !c.blind) record(c.ch, Math.min(1500, targetMs() * 3), true);
+    }
+    c.el.classList.add("bad");
+    setTimeout(() => c.el.classList.remove("bad"), 160);
+  }
+}
+
+function finishWord(wi){
+  const w = lesson[wi];
+  if (!w.custom) return;
+  const o = w.custom, clean = !wordErr[wi] && !w.peek;
+  o.attempts = (o.attempts || 0) + 1;
+  if (!clean) o.errs = (o.errs || 0) + 1;
+  o.recent = (o.recent || []).concat([clean]).slice(-5);
+}
+
+function finishLesson(now){
+  const mins = (now - lessonStart) / 60000;
+  const wpm = Math.round((chars.length / 5) / mins);
+  const acc = Math.round(100 * chars.length / (chars.length + wrong));
+  S.history.push({ wpm, acc }); S.history = S.history.slice(-30);
+  let msg = "";
+  if (S.unlocked < 26 && unlockedLetters().every(mastered)) {
+    S.unlocked++; msg = `Unlocked “${ORDER[S.unlocked - 1]}”`;
+  }
+  save(); renderStats(); renderKb(); renderWords();
+  start();
+  toast(msg);
+}
+function toast(m){ const t = $("toast"); t.textContent = m; clearTimeout(toastTimer); if (m) toastTimer = setTimeout(() => t.textContent = "", 4000); }
+
+function renderStats(){
+  const h = S.history;
+  if (!h.length) { $("stats").textContent = ""; return; }
+  const l = h[h.length - 1], last10 = h.slice(-10), avg = Math.round(last10.reduce((a,b) => a + b.wpm, 0) / last10.length);
+  $("stats").innerHTML = `<b>${l.wpm}</b> wpm · <b>${l.acc}%</b> · avg <b>${avg}</b>`;
+}
+
+/* ---------- keyboard ---------- */
+const keyEls = {};
+function buildKb(){
+  const kb = $("kb");
+  ["qwertyuiop", "asdfghjkl", "zxcvbnm"].forEach(r => {
+    const row = el("div", "row");
+    [...r].forEach(ch => {
+      const k = el("div", "k"); k.textContent = ch;
+      if (ch === "f" || ch === "j") k.classList.add("home");
+      keyEls[ch] = k; row.append(k);
+    });
+    kb.append(row);
+  });
+  const sr = el("div", "row"), sp = el("div", "k space");
+  keyEls[" "] = sp; sr.append(sp); kb.append(sr);
+}
+function renderKb(){
+  const open = new Set(unlockedLetters());
+  for (const ch of ORDER) {
+    const k = keyEls[ch];
+    k.classList.toggle("lock", !open.has(ch));
+    k.style.setProperty("--a", open.has(ch) ? (0.05 + 0.4 * conf(ch)).toFixed(2) : 0);
+  }
+  $("kb").classList.toggle("off", !S.set.kb);
+  markNext();
+}
+
+/* ---------- my words ---------- */
+function renderWords(){
+  const wl = $("wl"); wl.innerHTML = "";
+  S.words.forEach((o, i) => {
+    const c = el("span", "chip" + (learned(o) ? " done" : ""));
+    c.append(o.w);
+    if (o.errs) { const s = el("small"); s.textContent = o.errs; s.title = "misses"; c.append(s); }
+    const b = el("button"); b.type = "button"; b.textContent = "×"; b.title = "Remove";
+    b.onclick = () => { S.words.splice(i, 1); save(); renderWords(); };
+    c.append(b); wl.append(c);
+  });
+  $("empty").style.display = S.words.length ? "none" : "block";
+  $("copyBtn").style.display = S.words.length ? "" : "none";
+}
+function addWords(txt){
+  const have = new Set(S.words.map(o => o.w));
+  let added = 0;
+  txt.toLowerCase().replace(/[’‘]/g, "'").split(/[\s,;]+/)
+    .map(w => w.replace(/[^a-z'-]/g, "")).filter(w => w.length >= 2)
+    .forEach(w => { if (!have.has(w)) { have.add(w); S.words.push({ w, attempts:0, errs:0, recent:[] }); added++; } });
+  save(); renderWords();
+  if (added) start();
+  return added;
+}
+
+/* ---------- wiring ---------- */
+inp.addEventListener("keydown", onKey);
+inp.addEventListener("focus", () => stage.classList.remove("idle"));
+inp.addEventListener("blur",  () => stage.classList.add("idle"));
+stage.addEventListener("mousedown", e => { e.preventDefault(); inp.focus(); });
+addEventListener("keydown", e => {
+  if (document.activeElement === inp) return;
+  if (e.target.matches && e.target.matches("input,textarea,select,button,summary")) return;
+  inp.focus(); onKey(e);
+});
+
+$("addForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const f = $("newWord");
+  if (addWords(f.value)) f.value = "";
+});
+$("commonBtn").onclick = () => addWords(MISSPELLED.join(" "));
+$("copyBtn").onclick = async () => {
+  const b = $("copyBtn");
+  try { await navigator.clipboard.writeText(S.words.map(o => o.w).join(", ")); b.textContent = "Copied"; }
+  catch (e) { b.textContent = "Copy blocked"; }
+  setTimeout(() => b.textContent = "Copy list", 1500);
+};
+
+$("wpm").value = S.set.wpm;
+$("wpm").addEventListener("change", e => {
+  S.set.wpm = Math.max(10, Math.min(120, +e.target.value || 35)); e.target.value = S.set.wpm; save(); renderKb(); start();
+});
+$("share").value = S.set.share; $("shareVal").textContent = S.set.share + "%";
+$("share").addEventListener("input", e => { S.set.share = +e.target.value; $("shareVal").textContent = S.set.share + "%"; });
+$("share").addEventListener("change", () => { save(); start(); inp.focus(); });
+$("blind").checked = S.set.blind;
+$("blind").addEventListener("change", e => { S.set.blind = e.target.checked; save(); start(); inp.focus(); });
+$("kbToggle").checked = S.set.kb;
+$("kbToggle").addEventListener("change", e => { S.set.kb = e.target.checked; save(); renderKb(); inp.focus(); });
+$("unlockAll").onclick = () => { S.unlocked = 26; save(); renderKb(); start(); };
+let resetArmed = false;
+$("reset").onclick = () => {
+  const b = $("reset");
+  if (!resetArmed) { resetArmed = true; b.textContent = "Click again to confirm"; setTimeout(() => { resetArmed = false; b.textContent = "Reset progress"; }, 3000); return; }
+  S.stats = {}; S.unlocked = 6; S.history = [];
+  S.words.forEach(o => { o.attempts = 0; o.errs = 0; o.recent = []; });
+  resetArmed = false; b.textContent = "Reset progress";
+  save(); renderStats(); renderKb(); renderWords(); start();
+};
+
+buildKb(); renderStats(); renderKb(); renderWords(); start();
+</script>
+</body>
+</html>
